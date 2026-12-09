@@ -1,118 +1,30 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 import Card from './Card'
-import AddBillModal from './AddBillModal'
+import Bill from './Bill'
+import BillFormModal from './BillFormModal'
 import AddCardModal from './AddCardModal'
-import { API_URL } from './api'
+import ConfirmModal from './ConfirmModal'
+import { API_URL, putJSON } from './api'
+
+const cardLabel = (card) => `${card.owner} (*${card.last_four})`;
 
 function App() {
-  // const [books, setBooks] = useState([]);
-  // const [title, setTitle] = useState("");
-  // const [releaseYear, setReleaseYear] = useState("");
-
-  // const [newTitle, setNewTitle] = useState("")
-  
-  // const handleClear = () => {
-  //   setTitle("");
-  //   setReleaseYear("");
-  // }
-
-  // useEffect(() => {
-  //   fetchBooks();
-  // }, []);
-
-  // const fetchBooks = async () => {
-  //   try {
-  //     const response = await fetch("http://127.0.0.1:8000/api/books/");
-  //     const data = await response.json();
-  //     setBooks(data);
-  //   } catch (err) {
-  //     console.log(err);
-  //   }
-  // };
-
-  // const addBook = async () => {
-  //   const bookData = {
-  //     title,
-  //     release_year: releaseYear,
-  //   }
-  //   try {
-  //     const response = await fetch("http://127.0.0.1:8000/api/books/create/", {
-  //       method: "POST",
-  //       headers: {
-  //         "Content-Type": "application/json",
-  //       },
-  //       body: JSON.stringify(bookData),
-  //     });
-
-  //     const data = await response.json();
-  //     setBooks((prev) => [...prev, data]);
-  //     setTitle("");
-  //     setReleaseYear("");
-  //   } catch (err) {
-  //     console.log(err);
-  //   }
-  // }
-
-  // const updateTitle = async (pk, release_year) => {
-  //   const bookData = {
-  //     title: newTitle,
-  //     release_year,
-  //   };
-  //   try {
-  //     const response = await fetch(`http://127.0.0.1:8000/api/books/${pk}`, {
-  //       method: "PUT",
-  //       headers: {
-  //         "Content-Type": "application/json",
-  //       },
-  //       body: JSON.stringify(bookData),
-  //   });
-
-  //   const data = await response.json();
-  //   setBooks((prev) => 
-  //     prev.map((book) => {
-  //       if (book.id === pk) {
-  //         return data;
-  //       } else {
-  //         return book;
-  //       }
-  //     })
-  //   );
-  //   } catch (err) {
-  //     console.log(err);
-  //   }
-  // }
-
-  // const deleteBook = async (pk) => {
-  //   try {
-  //     const response = await fetch(`http://127.0.0.1:8000/api/books/${pk}`, {
-  //       method: "DELETE",
-  //     });
-
-  //     // This is different... we don't need the "await response.json()" because
-  //     // we're deleting the book, so in views.py under book_detail(), we don't
-  //     // even return any serialized JSON data for "DELETE" -- just an HTTP status
-
-  //     // Now we'll delete it with setBooks() but using .filter
-  //     setBooks((prev) => prev.filter((book) => book.id !== pk));
-
-  //   } catch (err) {
-  //     console.log(err);
-  //   }
-  // }
-
   const [cards, setCards] = useState([]);
   const [bills, setBills] = useState([]);
+
   const [loading, setLoading] = useState(true);
-  const [showAddBill, setShowAddBill] = useState(false);
+  const [showBillForm, setShowBillForm] = useState(false);
+  const [editingBill, setEditingBill] = useState(null);
   const [showAddCard, setShowAddCard] = useState(false);
+  const [pendingMove, setPendingMove] = useState(null);
 
   useEffect(() => {
     Promise.all([fetchCards(), fetchBills()]).finally(() => setLoading(false));
   }, []);
 
+  // We need our cards and our bills
   const fetchCards = async () => {
-    // setCards([]);
     try {
       const response = await fetch(`${API_URL}/cards/`);
       const data = await response.json();
@@ -123,24 +35,72 @@ function App() {
   };
 
   const fetchBills = async () => {
-    setBills([]);
-    // try {
-    //   const response = await fetch(`${API_URL}/bills/`);
-    //   const data = await response.json();
-    //   setBills(data);
-    // } catch (err) {
-    //   console.log(err);
-    // }
+    try {
+      const response = await fetch(`${API_URL}/bills/`);
+      const data = await response.json();
+      setBills(data);
+    } catch (err) {
+      console.log(err);
+    }
   };
 
-  const handleBillCreated = (bill) => {
-    setBills((prev) => [...prev, bill]);
-    setShowAddBill(false);
+  // Derived from state on every render -- not stored separately.
+  const sortedBills = [...bills].sort(
+    (a, b) => a.company.localeCompare(b.company) || a.subscriber.localeCompare(b.subscriber)
+  );
+  const billsForCard = (cardId) => sortedBills.filter((b) => b.card === cardId);
+  const unassignedBills = billsForCard(null);
+  const cardById = (id) => cards.find((c) => c.id === id);
+
+  // Add, edit bills and cards
+  const openAddBill = () => {
+    setEditingBill(null);
+    setShowBillForm(true);
+  };
+
+  const openEditBill = (bill) => {
+    setEditingBill(bill);
+    setShowBillForm(true);
+  };
+
+  const handleBillSaved = (saved) => {
+    setBills((prev) =>
+      prev.some((b) => b.id === saved.id)
+        ? prev.map((b) => (b.id === saved.id ? saved : b))
+        : [...prev, saved]
+    );
+    setShowBillForm(false);
   };
 
   const handleCardCreated = (card) => {
     setCards((prev) => [...prev, card]);
     setShowAddCard(false);
+  };
+
+  // Assign, remove and change card are all "set this bill's card".
+  const moveBill = async (bill, newCardId) => {
+    const saved = await putJSON(`/bills/${bill.id}`, {
+      company: bill.company,
+      subscriber: bill.subscriber,
+      card: newCardId,
+    });
+    setBills((prev) => prev.map((b) => (b.id === saved.id ? saved : b)));
+  };
+
+  // Assigning an unassigned bill happens right away; removing or changing asks first.
+  const requestMove = (bill, toCardId) => {
+    if (bill.card === null) {
+      moveBill(bill, toCardId).catch((err) => alert(`Couldn't assign bill:\n${err.message}`));
+    } else {
+      setPendingMove({ bill, toCardId });
+    }
+  };
+
+  const moveMessage = ({ bill, toCardId }) => {
+    const name = `${bill.company} (${bill.subscriber})`;
+    const from = <strong>{cardLabel(cardById(bill.card))}</strong>;
+    if (toCardId === null) return <>Remove {name} from {from}? It will go to Unassigned Bills.</>;
+    return <>Move {name} from {from} to <strong>{cardLabel(cardById(toCardId))}</strong>?</>;
   };
 
   return (
@@ -151,46 +111,72 @@ function App() {
         <p>Loading...</p>
       ) : (
         <div className="container">
-          {bills.length === 0 && (
-            <div className="alert alert-info d-flex justify-content-between align-items-center">
-              <span>You don't have any bills yet.</span>
-              <button className="btn btn-primary" onClick={() => setShowAddBill(true)}>Add bill</button>
+          <div className="d-flex gap-2 mb-3">
+            <button className="btn btn-primary" onClick={openAddBill}>Add bill</button>
+            <button className="btn btn-primary" onClick={() => setShowAddCard(true)}>Add card</button>
+          </div>
+
+          {bills.length === 0 && <div className="alert alert-info">You don't have any bills yet.</div>}
+          {cards.length === 0 && <div className="alert alert-info">You have no cards on file.</div>}
+
+          {cards.length > 0 && (
+            <div className="row g-3 mb-3">
+              {cards.map((card) => (
+                <Card
+                  key={card.id}
+                  card={card}
+                  bills={billsForCard(card.id)}
+                  cards={cards}
+                  onRequestMove={requestMove}
+                  onEdit={openEditBill}
+                />
+              ))}
             </div>
           )}
 
-          {cards.length === 0 && (
-            <div className="alert alert-info d-flex justify-content-between align-items-center">
-              <span>You have no cards on file.</span>
-              <button className="btn btn-primary" onClick={() => setShowAddCard(true)}>Add card</button>
-            </div>
-          )}
-
-          {bills.length > 0 && (
-            <div className="container-fluid bills-list card">
-              <div className="list-group">
-                <h3>Unassigned Bills</h3>
-                {[...bills]
-                  .sort((a, b) => a.company.localeCompare(b.company))
-                  .map((bill) => (
-                    <a key={bill.id} href="#" className="list-group-item list-group-item-action text-align-left">{bill.company}</a>
-                  ))}
-              </div>
+          {unassignedBills.length > 0 && (
+            <div className="panel">
+              <h3 className="panel-title">Unassigned Bills</h3>
+              <ul className="list-group">
+                {unassignedBills.map((bill) => (
+                  <Bill
+                    key={bill.id}
+                    bill={bill}
+                    cards={cards}
+                    onRequestMove={requestMove}
+                    onEdit={openEditBill}
+                  />
+                ))}
+              </ul>
             </div>
           )}
         </div>
       )}
 
-      {showAddBill && (
-        <AddBillModal
+      {showBillForm && (
+        <BillFormModal
+          bill={editingBill}
           cards={cards}
-          onClose={() => setShowAddBill(false)}
-          onCreated={handleBillCreated}
+          onClose={() => setShowBillForm(false)}
+          onSaved={handleBillSaved}
         />
       )}
       {showAddCard && (
         <AddCardModal
           onClose={() => setShowAddCard(false)}
           onCreated={handleCardCreated}
+        />
+      )}
+      {pendingMove && (
+        <ConfirmModal
+          title={pendingMove.toCardId === null ? "Remove from card" : "Change card"}
+          message={moveMessage(pendingMove)}
+          confirmLabel={pendingMove.toCardId === null ? "Remove" : "Move"}
+          onConfirm={async () => {
+            await moveBill(pendingMove.bill, pendingMove.toCardId);
+            setPendingMove(null);
+          }}
+          onClose={() => setPendingMove(null)}
         />
       )}
     </>
