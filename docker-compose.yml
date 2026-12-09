@@ -1,10 +1,10 @@
 services:
   backend:
-    build: ./backend/myapp
+    build: ./backend
     ports:
       - "8000:8000"
     volumes:
-      - ./backend/myapp:/app
+      - ./backend:/app
     environment:
       - DEBUG=1
 
