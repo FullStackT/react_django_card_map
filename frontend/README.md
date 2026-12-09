@@ -1,39 +1,46 @@
-# Started with commands:
-    python -m venv .venv
-    source .venv/Scripts/activate
-    pip install django djangorestframework django-cors-headers
+# Frontend: React + Vite
 
-# Then used vite to create the frontend:
-    npm create vite@latest frontend -- --template react
+The web page for the bill tracker. It loads and saves all data through the
+[backend API](../backend/README.md). See the [root README](../README.md) for how to run the app.
 
-# Clean up frontend App.jsx (get rid of the return stuff and images you don't need)
+## Files (`src/`)
 
-# After that, used Django to scaffold backend:
-    cd backend
-    django-admin startproject myapp
-    cd myapp
-    python manage.py startapp api
+**Page**
+- `App.jsx`: the main page. Holds all the data (cards, bills) and decides which pop-up is open.
+- `Card.jsx`: one card, with the bills charged to it.
+- `Bill.jsx`: one bill row, with its Edit / Assign / Change card / Remove controls.
 
-# Define models and then in the terminal (this creates a database):
-    python manage.py makemigrations
-    python manage.py migrate
+**Pop-ups**
+- `Modal.jsx`: the shared pop-up frame (closes on Escape, the X, or clicking outside).
+- `BillFormModal.jsx`: add a bill, or edit one.
+- `AddCardModal.jsx`: add a card.
+- `ConfirmModal.jsx`: "Are you sure?" before removing or moving a bill.
 
-# Create a serializer in api/ to create JSON output for REST API calls:
+**Other**
+- `api.js`: the backend address (`API_URL`) and helpers for sending data (`postJSON`, `putJSON`).
+- `App.css`: the app's styles. Bootstrap is loaded from a CDN in `index.html`.
+- `App_OLD.jsx`: an older version kept for reference; not used.
 
+## How data flows
 
-# React + Vite
+`App.jsx` is the only component that fetches or stores data. It passes data down to
+`Card` and `Bill` as props, along with functions like `onEdit` and `onRequestMove`.
+When you click something, the component calls that function, and `App` does the
+work (talks to the API, updates its state), and React redraws the page.
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Commands
 
-Currently, two official plugins are available:
+Run inside `frontend/` (Docker runs `npm install` and `npm run dev` for you):
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `npm install`: install dependencies
+- `npm run dev`: start the dev server at http://localhost:5173 (reloads on save)
+- `npm run build`: create a production build in `dist/`
+- `npm run lint`: check the code with Oxlint
 
-## React Compiler
+## How this project was set up
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```
+npm create vite@latest frontend -- --template react
+```
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Then removed the template's demo content from `App.jsx`.
