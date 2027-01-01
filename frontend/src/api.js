@@ -1,4 +1,4 @@
-export const API_URL = "http://127.0.0.1:8000/api";
+export const API_URL = "/api";
 
 // Sends JSON with the given method and returns the parsed response. On a non-2xx
 // response, throws an Error built from DRF's {field: [messages]} error format.
