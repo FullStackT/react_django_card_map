@@ -3,9 +3,10 @@ import './App.css'
 import Card from './Card'
 import Bill from './Bill'
 import BillFormModal from './BillFormModal'
-import AddCardModal from './AddCardModal'
+import CardFormModal from './CardFormModal'
+import CardColorModal from './CardColorModal'
 import ConfirmModal from './ConfirmModal'
-import { API_URL, putJSON } from './api'
+import { API_URL, putJSON, deleteJSON } from './api'
 
 const cardLabel = (card) => `${card.owner} (*${card.last_four})`;
 
@@ -16,7 +17,10 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [showBillForm, setShowBillForm] = useState(false);
   const [editingBill, setEditingBill] = useState(null);
-  const [showAddCard, setShowAddCard] = useState(false);
+  const [showCardForm, setShowCardForm] = useState(false);
+  const [editingCard, setEditingCard] = useState(null);     // null = adding
+  const [colorCard, setColorCard] = useState(null);         // card whose color is being edited
+  const [pendingDelete, setPendingDelete] = useState(null); // card waiting for delete confirmation
   const [pendingMove, setPendingMove] = useState(null);
 
   useEffect(() => {
@@ -72,9 +76,44 @@ function App() {
     setShowBillForm(false);
   };
 
-  const handleCardCreated = (card) => {
-    setCards((prev) => [...prev, card]);
-    setShowAddCard(false);
+  const openAddCard = () => {
+    setEditingCard(null);
+    setShowCardForm(true);
+  };
+
+  const openEditCard = (card) => {
+    setEditingCard(card);
+    setShowCardForm(true);
+  };
+
+  // Used by both the card form and the color picker.
+  const handleCardSaved = (saved) => {
+    setCards((prev) =>
+      prev.some((c) => c.id === saved.id)
+        ? prev.map((c) => (c.id === saved.id ? saved : c))
+        : [...prev, saved]
+    );
+    setShowCardForm(false);
+    setColorCard(null);
+  };
+
+  const deleteCard = async (card) => {
+    await deleteJSON(`/cards/${card.id}`);
+    setCards((prev) => prev.filter((c) => c.id !== card.id));
+    // The backend unassigns the card's bills (SET_NULL); mirror that here.
+    setBills((prev) => prev.map((b) => (b.card === card.id ? { ...b, card: null } : b)));
+  };
+
+  const deleteMessage = (card) => {
+    const count = billsForCard(card.id).length;
+    return (
+      <>
+        Delete <strong>{cardLabel(card)}</strong>?{" "}
+        {count > 0
+          ? `Its ${count} bill${count === 1 ? "" : "s"} will move to Unassigned Bills.`
+          : "It has no bills."}
+      </>
+    );
   };
 
   // Assign, remove and change card are all "set this bill's card".
@@ -113,7 +152,7 @@ function App() {
         <div className="container">
           <div className="d-flex gap-2 mb-3">
             <button className="btn btn-primary" onClick={openAddBill}>Add bill</button>
-            <button className="btn btn-primary" onClick={() => setShowAddCard(true)}>Add card</button>
+            <button className="btn btn-primary" onClick={openAddCard}>Add card</button>
           </div>
 
           {bills.length === 0 && <div className="alert alert-info">You don't have any bills yet.</div>}
@@ -128,7 +167,10 @@ function App() {
                   bills={billsForCard(card.id)}
                   cards={cards}
                   onRequestMove={requestMove}
-                  onEdit={openEditBill}
+                  onEditBill={openEditBill}
+                  onEditCard={openEditCard}
+                  onDeleteCard={setPendingDelete}
+                  onEditColor={setColorCard}
                 />
               ))}
             </div>
@@ -161,10 +203,30 @@ function App() {
           onSaved={handleBillSaved}
         />
       )}
-      {showAddCard && (
-        <AddCardModal
-          onClose={() => setShowAddCard(false)}
-          onCreated={handleCardCreated}
+      {showCardForm && (
+        <CardFormModal
+          card={editingCard}
+          onClose={() => setShowCardForm(false)}
+          onSaved={handleCardSaved}
+        />
+      )}
+      {colorCard && (
+        <CardColorModal
+          card={colorCard}
+          onClose={() => setColorCard(null)}
+          onSaved={handleCardSaved}
+        />
+      )}
+      {pendingDelete && (
+        <ConfirmModal
+          title="Delete card"
+          message={deleteMessage(pendingDelete)}
+          confirmLabel="Delete"
+          onConfirm={async () => {
+            await deleteCard(pendingDelete);
+            setPendingDelete(null);
+          }}
+          onClose={() => setPendingDelete(null)}
         />
       )}
       {pendingMove && (
