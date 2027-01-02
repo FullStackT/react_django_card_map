@@ -24,3 +24,4 @@ async function sendJSON(method, path, body) {
 
 export const postJSON = (path, body) => sendJSON("POST", path, body);
 export const putJSON = (path, body) => sendJSON("PUT", path, body);
+export const deleteJSON = (path) => sendJSON("DELETE", path);

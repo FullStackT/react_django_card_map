@@ -5,6 +5,9 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // Docker on Windows doesn't pass file-change events into the container,
+    // so check for changes regularly instead.
+    watch: { usePolling: true },
     // Forward /api requests to Django, so the page and the API share one address.
     proxy: {
       '/api': {

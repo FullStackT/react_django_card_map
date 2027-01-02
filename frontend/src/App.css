@@ -205,9 +205,56 @@ h1 {
 }
 
 .credit-card {
-  background: linear-gradient(135deg, #1e3a5f, #3b5b8c);
+  --card-color: #1e3a5f;
+  position: relative;
+  background: linear-gradient(
+    135deg,
+    var(--card-color),
+    color-mix(in srgb, var(--card-color), white 25%)
+  );
   color: #fff;
   padding: 20px;
+}
+
+.edit-color-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.credit-card:hover .edit-color-btn,
+.edit-color-btn:focus-visible {
+  opacity: 1;
+}
+
+.edit-color-btn:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+@media (hover: none) {
+  .edit-color-btn {
+    opacity: 1;
+  }
+}
+
+.color-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #ced4da;
+}
+
+.color-swatch.selected {
+  box-shadow: 0 0 0 3px #0d6efd;
 }
 
 .credit-card-number {

@@ -1,10 +1,12 @@
 import { useState } from "react"
 import Modal from "./Modal"
-import { postJSON } from "./api"
+import { postJSON, putJSON } from "./api"
 
-function AddCardModal({ onClose, onCreated }) {
-    const [owner, setOwner] = useState("");
-    const [lastFour, setLastFour] = useState("");
+// Adds a new card, or edits an existing one when `card` is passed in.
+function CardFormModal({ card, onClose, onSaved }) {
+    const isEdit = Boolean(card);
+    const [owner, setOwner] = useState(card?.owner ?? "");
+    const [lastFour, setLastFour] = useState(card?.last_four ?? "");
     const [error, setError] = useState(null);
     const [submitting, setSubmitting] = useState(false);
 
@@ -13,8 +15,10 @@ function AddCardModal({ onClose, onCreated }) {
         setSubmitting(true);
         setError(null);
         try {
-            const card = await postJSON("/cards/create/", { owner, last_four: lastFour });
-            onCreated(card);
+            const saved = isEdit
+                ? await putJSON(`/cards/${card.id}`, { owner, last_four: lastFour, color: card.color })
+                : await postJSON("/cards/create/", { owner, last_four: lastFour });
+            onSaved(saved);
         } catch (err) {
             setError(err.message);
         } finally {
@@ -23,7 +27,7 @@ function AddCardModal({ onClose, onCreated }) {
     };
 
     return (
-        <Modal title="Add Card" onClose={onClose}>
+        <Modal title={isEdit ? "Edit Card" : "Add Card"} onClose={onClose}>
             <form onSubmit={handleSubmit}>
                 <div className="modal-body text-start">
                     {error && <div className="alert alert-danger" style={{ whiteSpace: "pre-line" }}>{error}</div>}
@@ -62,7 +66,7 @@ function AddCardModal({ onClose, onCreated }) {
                 <div className="modal-footer">
                     <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
                     <button type="submit" className="btn btn-primary" disabled={submitting}>
-                        {submitting ? "Saving..." : "Add Card"}
+                        {submitting ? "Saving..." : isEdit ? "Save" : "Add Card"}
                     </button>
                 </div>
             </form>
@@ -70,4 +74,4 @@ function AddCardModal({ onClose, onCreated }) {
     )
 }
 
-export default AddCardModal
+export default CardFormModal
